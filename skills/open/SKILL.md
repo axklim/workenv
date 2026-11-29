@@ -31,7 +31,7 @@ Do not pick a branch, add `--repo`, or rephrase the arguments.
 - Non-zero exit: report its stderr as is. `rc: timeout` comes with the last
   screen lines on stderr; report them. `rc: trust-dialog` means claude waits
   on "Is this a project you trust?" in that session: say so and pass on the
-  way out from stderr; do not answer the dialog yourself. A `takes no work environments` refusal
+  way out from stderr; do not answer the dialog or change `trust_owners` yourself. A `takes no work environments` refusal
   is final, its hint says what to use instead.
 - The reading lines `we new` prints first (`repo: …`, `branch: …`) are there
   if the caller asks why; do not repeat them unasked.
@@ -136,7 +136,7 @@ state in `ls`, `gc` and `[aliases]` arrived in 0.2.0; `--model` and
 recreated session, the `interrupted` state, `we new`, `[no_workers]`,
 `delete` without a target and the `rc:` line arrived in 0.3.0; `we new`
 cloning a missing repository and `default_owner` arrived in 0.5.0;
-`remote_control_name` arrives after 0.5.1. `we version` says which you have, `we new --help` whether it has `new`.
+`remote_control_name` arrived in 0.6.0; `trust_owners` arrives after 0.6.0. `we version` says which you have, `we new --help` whether it has `new`.
 
 ## Reading back
 
@@ -186,7 +186,9 @@ command, `claude` — `we` appends `--name <session>`, plus `--remote-control
 <session>` when Remote Control is on, unless the command passes them itself);
 `remote_control` (`false`); `remote_control_name` (template for the Remote
 Control name, `{id}` and `{session}`, unset = the session name); `trust_clones` (`false`; answers claude's trust
-dialog for a repository `open` or `new` clones); `default_owner` (GitHub
+dialog for a repository `open` or `new` clones); `trust_owners` (GitHub
+owners, separated by spaces; answers it for every repository of theirs
+before a session starts); `default_owner` (GitHub
 owner `we new <name> <branch>` clones a bare name from); `worktree_path` (template for new
 worktree locations); `remote_we` (path of `we` on `--host` machines);
 `[aliases]` and `[no_workers]` tables.

@@ -4,6 +4,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -33,6 +34,9 @@ func TestDefaults(t *testing.T) {
 	}
 	if cfg.TrustClones {
 		t.Error("TrustClones = true, want false by default")
+	}
+	if len(cfg.TrustOwners) != 0 || cfg.TrustsOwner("") {
+		t.Errorf("TrustOwners = %q, want none by default", cfg.TrustOwners)
 	}
 }
 
@@ -82,6 +86,42 @@ func TestParseRejectsBadDefaultOwner(t *testing.T) {
 	for _, raw := range []string{`default_owner = "axklim/workenv"`, `default_owner = "a b"`} {
 		if _, err := parse(raw, "/home/u"); err == nil || !strings.Contains(err.Error(), "default_owner") {
 			t.Errorf("parse(%q) error = %v, want a default_owner error", raw, err)
+		}
+	}
+}
+
+// TestParseTrustOwners: one string of owners separated by spaces, matched
+// without case. Anything that is not a plain owner name is a config error:
+// a trailing comment or a TOML array must not turn its words into trusted
+// owners.
+func TestParseTrustOwners(t *testing.T) {
+	cfg, err := parse(`trust_owners = "axklim  Other-Org"`, "/home/u")
+	if err != nil {
+		t.Fatalf("parse error: %v", err)
+	}
+	if !slices.Equal(cfg.TrustOwners, []string{"axklim", "Other-Org"}) {
+		t.Errorf("TrustOwners = %q, want axklim and Other-Org", cfg.TrustOwners)
+	}
+	for owner, want := range map[string]bool{
+		"axklim": true, "AxKlim": true, "other-org": true,
+		"axkli": false, "axklim2": false, "other": false, "": false,
+	} {
+		if got := cfg.TrustsOwner(owner); got != want {
+			t.Errorf("TrustsOwner(%q) = %v, want %v", owner, got, want)
+		}
+	}
+	if cfg, err := parse(`trust_owners = ""`, "/home/u"); err != nil || len(cfg.TrustOwners) != 0 {
+		t.Errorf(`parse(trust_owners = "") = %q, %v; want unset`, cfg.TrustOwners, err)
+	}
+	for _, raw := range []string{
+		`trust_owners = "axklim/workenv"`,
+		`trust_owners = "axklim, other-org"`,
+		`trust_owners = ["axklim", "other-org"]`,
+		`trust_owners = "axklim" # and friends`,
+		`trust_owners = "*"`,
+	} {
+		if _, err := parse(raw, "/home/u"); err == nil || !strings.Contains(err.Error(), "trust_owners") {
+			t.Errorf("parse(%q) error = %v, want a trust_owners error", raw, err)
 		}
 	}
 }

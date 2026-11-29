@@ -243,11 +243,34 @@ claude rewrites that file whole, so `we` reads it, adds the one key, and
 renames a temp file over it, keeping the file's permissions (and a symlinked
 file's link); every other value is carried over unchanged. A missing or
 empty file starts from `{}`. A key already present is left as it is, `false`
-included — that is an answer too. Only a clone is trusted: a repository
-already on disk was the user's to answer for. The setting is off by default
-because it answers a safety prompt on the user's behalf. A file that cannot
-be read or parsed is not overwritten and does not fail `open`: it prints a
-one-line note on stderr and the session starts on the dialog.
+included — that is an answer too. With `trust_clones` only a clone is
+trusted: a repository already on disk was the user's to answer for. The
+setting is off by default because it answers a safety prompt on the user's
+behalf. A file that cannot be read or parsed is not overwritten and does not
+fail `open`: it prints a one-line note on stderr and the session starts on
+the dialog.
+
+**Trusting an owner's repositories.** A repository already on disk that
+claude has never run in starts on the same dialog, and `trust_clones` does
+not cover it. `trust_owners = "<owner> <owner>"` names the GitHub owners
+whose repositories are trusted without asking ([issue
+workenv#55](https://github.com/axklim/workenv/issues/55)): one string,
+owners separated by spaces, each made of letters, digits, `-` and `_` only,
+so that a list or a trailing comment is a config error and not a set of
+trusted names. Unset by default. Whenever repair is about to create a
+session — for a new environment or a recreated one, under `open`, `new` or
+`attach` — and `trust_owners` is set, it reads the repository's `origin`; a
+`github.com` remote (the ssh and https forms `we` reads elsewhere) whose
+owner is listed, compared without case, gets the same entry written the
+same way, before the session is created. No `origin`, another host or
+another owner writes nothing. An existing answer is kept and a failure is
+the same one-line note. The two settings are independent: a clone covered
+by both is written once.
+
+Trust is per repository, so a worktree of a fork's PR branch in a trusted
+repository is trusted too. That holds however the repository came to be
+trusted; `trust_owners` is for owners whose repositories only trusted
+people push to.
 
 `we` still works in a repository laid out as a bare container
 (`<project>/.git` bare, worktrees inside it): existing worktrees are adopted,
@@ -490,11 +513,11 @@ answers dialogs on the way. The trust dialog (*Trusting a clone*) would only
 run out the clock, so a capture whose last 8 non-blank lines hold its
 `Yes, I trust this folder` button ends the wait at once: `rc: trust-dialog`
 as the last line, an error on stderr naming the session and the ways out
-(answer it there, run claude in the repository once, or `trust_clones` for a
-clone `we` makes), and a non-zero exit. The session is left on the dialog.
+(answer it there, run claude in the repository once, `trust_owners` for the
+repository's owner, or `trust_clones` for a clone `we` makes), and a non-zero exit. The session is left on the dialog.
 Only the tail counts, so a dialog answered and scrolled past in the history
 does not stop the wait. With `trust_clones = true` a clone `we` made never
-shows it.
+shows it, and with `trust_owners` neither does a repository of a listed owner.
 
 **Initial prompt.** `we open --prompt "<text>"` hands claude its first
 prompt, so a session started for another agent starts working at once. Like
@@ -617,8 +640,8 @@ creation overrides, `--rc`, `--model`, `--effort` and `--prompt` passed
 through — model, effort and prompt shell-quoted, since ssh joins its
 arguments into one remote command line —
 parses the `WE_SESSION=` marker, and opens a local Ghostty running `ssh -t
-devbox tmux attach-session -t <session>`. `remote_control` and
-`trust_clones` are read from the remote host's config, since that is the
+devbox tmux attach-session -t <session>`. `remote_control`,
+`trust_clones` and `trust_owners` are read from the remote host's config, since that is the
 `we` starting claude and cloning.
 `new` passes through like `open`, its arguments verbatim, so the reading is
 the remote host's. `ls` (with `-l` and `--json`), `show`, `delete` (with or
@@ -641,6 +664,8 @@ remote_control_name = ""       # name for --remote-control instead of the
                                # session; {id} and {session}, see Commands
 trust_clones  = false          # pre-accept claude's trust dialog for a
                                # repository open or new clones; see Placement
+trust_owners  = ""             # GitHub owners, separated by spaces, whose
+                               # repositories get it pre-accepted too
 default_owner = ""             # GitHub owner `we new <name> <branch>` clones
                                # a bare name from when it is not on disk
 remote_we     = "we"           # we binary path on remote hosts
@@ -690,6 +715,9 @@ runner, asserting exact argv and the persisted registry:
   and staying usable without `gh`; a clone trusted in claude's config before
   its session starts, only with `trust_clones`, only for a clone, and a
   config that cannot be parsed reported rather than failing `open` or `new`;
+  with `trust_owners`, a repository on disk trusted before a session starts
+  or is recreated when its origin is a github.com remote of a listed owner,
+  and not for another owner, host, a missing origin or a live session;
   `new`'s reading of every argument form, its clone of a missing repository
   URL or a `default_owner` bare name — and of nothing else — `feature-N` skipping local, origin and
   registry branches, a name never read as an id, and its errors; the
@@ -706,7 +734,8 @@ runner, asserting exact argv and the persisted registry:
 - **config** — template rendering: variables, the `sanitize` filter, `~`
   expansion, relative results, and a clear error for a template that fails
   to parse or render; the `[aliases]` and `[no_workers]` tables and their
-  rejected forms.
+  rejected forms; `trust_owners` split on spaces, matched without case, and
+  its rejected forms.
 - **gitx** — local and origin branch names in one set.
 - **tmuxx** — the first pane's command per session; capturing a pane's
   history by bare name.

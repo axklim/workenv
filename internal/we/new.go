@@ -222,7 +222,7 @@ const (
 var ErrRCTimeout = errors.New("Remote Control did not come up")
 
 // ErrTrustDialog is RemoteControlURL finding claude stopped on its trust
-// dialog, which nothing in we answers for a repository it did not clone.
+// dialog, which we answers only as trust_clones and trust_owners allow.
 var ErrTrustDialog = errors.New("claude is waiting on its trust dialog")
 
 // RemoteControlURL waits up to RCTimeout for Remote Control to come up in
@@ -240,7 +240,8 @@ func (e *Env) RemoteControlURL(session string) (url, screen string, err error) {
 			}
 			if onTrustDialog(out) {
 				return "", screen, fmt.Errorf("%w in session %s: answer it there (we attach %s) or run claude in the repository once; "+
-					"a repository we clones itself skips it with trust_clones = true", ErrTrustDialog, session, session)
+					"to skip it, set trust_owners to the repository's GitHub owner, or trust_clones = true for a repository we clones itself",
+					ErrTrustDialog, session, session)
 			}
 		}
 		if !time.Now().Before(deadline) {

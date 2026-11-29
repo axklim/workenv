@@ -603,7 +603,7 @@ func TestRemoteControlURLTrustDialog(t *testing.T) {
 	if !errors.Is(err, ErrTrustDialog) || screen != trustScreen {
 		t.Fatalf("RemoteControlURL = %q, %v; want ErrTrustDialog", screen, err)
 	}
-	for _, want := range []string{"session proj-x", "we attach proj-x", "trust_clones = true"} {
+	for _, want := range []string{"session proj-x", "we attach proj-x", "trust_owners", "trust_clones = true"} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("error %q lacks %q", err, want)
 		}
