@@ -369,10 +369,10 @@ rc: https://claude.ai/code/session_01AbC…
 That link is what to hand the person on the other device. If it does not
 come within 2 minutes, the last line is `rc: timeout`, the last screen lines go
 to stderr, and the exit is non-zero. If claude stops on its "Is this a project
-you trust?" dialog — a repository never opened in claude, or a fresh clone
-without `trust_clones` — `we` does not wait: the last line is
+you trust?" dialog — a repository never opened in claude that neither
+`trust_owners` nor `trust_clones` covers — `we` does not wait: the last line is
 `rc: trust-dialog`, stderr says how to get past it (answer it in the session,
-or run `claude` in the repository once), and the exit is non-zero. A session that is already running answers
+run `claude` in the repository once, or set one of the two keys), and the exit is non-zero. A session that is already running answers
 at once if it runs Remote Control, and times out if it does not.
 
 ## Skipping claude's trust dialog in a fresh clone
@@ -389,6 +389,32 @@ starts, and every later worktree of that repository shares it. Only a clone
 `we` made itself is trusted; an answer already in the file, yes or no, is
 kept. It is off by default, since it answers a safety prompt for you. If
 `~/.claude.json` cannot be read, `we` says so on stderr and carries on.
+
+## Skipping claude's trust dialog for an owner's repositories
+
+```toml
+trust_owners = "axklim"
+```
+
+`trust_clones` does not help with a repository that is already in
+`projects_path` but was never opened in `claude`: its first session still
+starts on the dialog, and `--rc` ends with `rc: trust-dialog`. `trust_owners`
+names the GitHub owners, users or organizations, whose repositories are
+trusted without asking. Several go in one string, separated by spaces:
+`trust_owners = "axklim other-org"`.
+
+Whenever `we` is about to start a session, for a new environment or for one
+whose session it recreates, it reads the repository's `origin`. If that is a
+`github.com` remote, ssh or https, of a listed owner, `we` records the
+answer in `~/.claude.json` for the repository before `claude` starts. The
+owner is compared without case. A repository with no `origin`, on another
+host or of another owner is left alone, and so is an answer already in the
+file, yes or no. A failure to write is a note on stderr, as with
+`trust_clones`, which keeps working on its own.
+
+The answer is per repository, so every worktree shares it, the worktree of a
+fork's PR branch included. List only owners whose repositories only people
+you trust push to.
 
 ## Handing work to a new session
 

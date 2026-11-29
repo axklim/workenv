@@ -386,8 +386,8 @@ func (e *Env) clone(owner, repo string) (string, error) {
 	return dest, nil
 }
 
-// trust pre-accepts claude's trust dialog for a fresh clone, before any
-// session starts in it. claude keys the answer by the real path of the
+// trust pre-accepts claude's trust dialog for the repository at dir, before
+// a session starts in it. claude keys the answer by the real path of the
 // repository, and its worktrees share the repository's answer.
 func (e *Env) trust(dir string) error {
 	if real, err := filepath.EvalSymlinks(dir); err == nil {

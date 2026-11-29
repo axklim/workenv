@@ -237,6 +237,9 @@ Config (XDG): ~/.config/workenv/config.toml
                                  "w{id}: {session}"
   trust_clones  = false          mark a repository open or new clones as
                                  trusted, so claude skips its trust dialog
+  trust_owners  = ""             GitHub owners, separated by spaces: their
+                                 repositories are marked trusted the same
+                                 way before a session starts in them
   default_owner = ""             GitHub owner we new <name> <branch> clones
                                  a bare name from when it is not on disk
   remote_we     = "we"           we binary path on remote hosts
@@ -467,7 +470,7 @@ func printRCURL(env *we.Env, session string) error {
 
 // printOpenResult prints the human summary, then the machine-readable
 // WE_SESSION= line the remote flow parses; a failed fetch of the base, a
-// clone that could not be marked trusted, ignored creation overrides and
+// repository that could not be marked trusted, ignored creation overrides and
 // ignored session flags (--model, --effort, --prompt) go to stderr, one
 // line each, after everything else.
 func printOpenResult(res we.OpenResult) {

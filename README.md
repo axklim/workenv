@@ -167,6 +167,9 @@ remote_control_name = ""       # the name for --remote-control instead of
 trust_clones  = false          # mark a repository open or new clones as
                                # trusted in ~/.claude.json, so claude does
                                # not stop on its trust dialog there
+trust_owners  = ""             # GitHub owners, separated by spaces: a
+                               # repository of theirs is marked trusted the
+                               # same way before a session starts in it
 default_owner = ""             # GitHub owner `we new <name> <branch>`
                                # clones a bare name from when it is not
                                # in projects_path

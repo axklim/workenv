@@ -37,6 +37,9 @@ type Config struct {
 	// TrustClones pre-accepts claude's trust dialog for a repository open
 	// or new clones.
 	TrustClones bool
+	// TrustOwners are the GitHub owners whose repositories have claude's
+	// trust dialog pre-accepted before a session starts in them.
+	TrustOwners []string
 	// DefaultOwner is the GitHub owner `we new <name> <branch>` clones a
 	// bare repository name from when it is not in ProjectsPath.
 	DefaultOwner string
@@ -67,6 +70,12 @@ func (c Config) RemoteControlNameFor(id int, session string) string {
 		return ""
 	}
 	return strings.NewReplacer("{id}", strconv.Itoa(id), "{session}", session).Replace(c.RemoteControlName)
+}
+
+// TrustsOwner reports whether owner is listed in trust_owners. GitHub
+// compares owner names without case.
+func (c Config) TrustsOwner(owner string) bool {
+	return slices.ContainsFunc(c.TrustOwners, func(o string) bool { return strings.EqualFold(o, owner) })
 }
 
 // AliasFor returns the alias of the repository named repo, or repo itself
@@ -162,6 +171,14 @@ func parse(raw, home string) (Config, error) {
 				return Config{}, fmt.Errorf("config line %d: default_owner %q must be a GitHub user or organization", i+1, val)
 			}
 			cfg.DefaultOwner = val
+		case "trust_owners":
+			// Stricter than default_owner: space is the separator here, so
+			// anything that is not a name would become a trusted owner.
+			owners := strings.Fields(val)
+			if slices.ContainsFunc(owners, func(o string) bool { return naming.Sanitize(o) != o }) {
+				return Config{}, fmt.Errorf("config line %d: trust_owners %q must be GitHub users or organizations, separated by spaces", i+1, val)
+			}
+			cfg.TrustOwners = owners
 		case "remote_control_name":
 			if m := placeholder.FindAllString(val, -1); slices.ContainsFunc(m, func(p string) bool { return p != "{id}" && p != "{session}" }) {
 				return Config{}, fmt.Errorf("config line %d: remote_control_name %q: only {id} and {session} can be used", i+1, val)

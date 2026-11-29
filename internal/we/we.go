@@ -52,14 +52,15 @@ type Env struct {
 	// StatePath is the JSON registry of work environments.
 	StatePath string
 	// ClaudeConfig is claude's global config file (claudecfg.Path), where
-	// a repository open or new clones is marked trusted when Cfg.TrustClones.
+	// a repository is marked trusted: one open or new clones when
+	// Cfg.TrustClones, one of a Cfg.TrustOwners owner when a session starts.
 	ClaudeConfig string
 
 	// RCTimeout is how long RemoteControlURL waits for Remote Control to
 	// come up, polling every RCInterval.
 	RCTimeout, RCInterval time.Duration
 
-	// trustErr is why the repository this Open or New cloned could not be
+	// trustErr is why the repository of this Open or New could not be
 	// marked trusted; it is reported back, not fatal (OpenResult.TrustErr).
 	trustErr error
 }
@@ -102,8 +103,9 @@ type OpenResult struct {
 	// Base is where a branch created by this open started; zero when no
 	// branch was created.
 	Base gitx.Base
-	// TrustErr is why the repository this open cloned could not be marked
-	// trusted for claude: the session starts on claude's trust dialog.
+	// TrustErr is why the repository could not be marked trusted for
+	// claude, as trust_clones or trust_owners asked: the session starts on
+	// claude's trust dialog.
 	TrustErr error
 }
 
@@ -407,6 +409,7 @@ func (e *Env) repairSession(env *state.Env, created bool, l launch) (started boo
 		}
 		return false, nil
 	}
+	e.trustOwner(env.RepoPath)
 	if err := e.tmux().New(env.TmuxSession, env.WorktreePath, env.ID); err != nil {
 		return false, err
 	}
@@ -420,6 +423,18 @@ func (e *Env) repairSession(env *state.Env, created bool, l launch) (started boo
 	l.RemoteControlName = e.Cfg.RemoteControlNameFor(env.ID, naming.Sanitize(env.TmuxSession))
 	cmd := claudeCommand(e.Cfg.ClaudeCmd, env.TmuxSession, l) + "; rm -f " + execx.ShellQuote(marker)
 	return true, e.tmux().RunInFirstWindow(env.TmuxSession, cmd)
+}
+
+// trustOwner pre-accepts claude's trust dialog for repoPath when its origin
+// is a github.com repository of a trust_owners owner. It runs before every
+// session start, so a repository that was on disk already is covered too.
+func (e *Env) trustOwner(repoPath string) {
+	if len(e.Cfg.TrustOwners) == 0 {
+		return
+	}
+	if owner, _, ok := e.git().OriginGitHubRepo(repoPath); ok && e.Cfg.TrustsOwner(owner) {
+		e.trustErr = e.trust(repoPath)
+	}
 }
 
 // runningMarker is the file that exists from the moment repair starts
